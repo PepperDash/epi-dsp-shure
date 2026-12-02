@@ -64,6 +64,8 @@ namespace PDT.Plugins.Shure.DSP
                 {ShureP300ChannelEnum.DanteMicInput08, new ShureDspFader(this, ShureP300ChannelEnum.DanteMicInput08)},
                 {ShureP300ChannelEnum.DanteInput09, new ShureDspFader(this, ShureP300ChannelEnum.DanteInput09)},
                 {ShureP300ChannelEnum.DanteInput10, new ShureDspFader(this, ShureP300ChannelEnum.DanteInput10)},
+                {ShureP300ChannelEnum.AnalogInput11, new ShureDspFader(this, ShureP300ChannelEnum.AnalogInput11)},
+                {ShureP300ChannelEnum.AnalogInput12, new ShureDspFader(this, ShureP300ChannelEnum.AnalogInput12)},
                 {ShureP300ChannelEnum.UsbInput, new ShureDspFader(this, ShureP300ChannelEnum.UsbInput)},
                 {ShureP300ChannelEnum.MobileInput, new ShureDspFader(this, ShureP300ChannelEnum.MobileInput)},
                 {ShureP300ChannelEnum.DanteOutput1, new ShureDspFader(this, ShureP300ChannelEnum.DanteOutput1)},
