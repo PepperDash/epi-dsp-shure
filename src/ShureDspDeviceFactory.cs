@@ -10,7 +10,7 @@ namespace PDT.Plugins.Shure.DSP
     {
         public ShureDspDeviceFactory ()
         {
-            MinimumEssentialsFrameworkVersion = "1.16.0";
+            MinimumEssentialsFrameworkVersion = "2.42.4";
             TypeNames = new List<string>
             {
                 "shurep300"

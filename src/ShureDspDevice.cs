@@ -12,7 +12,7 @@ using PepperDash.Essentials.Devices.Common.DSP;
 
 namespace PDT.Plugins.Shure.DSP
 {
-    public class ShureDspDevice : DspBase, IHasDspPresets, ICommunicationMonitor, IDeviceInfoProvider, IOnline, IHasFeedback, IBridgeAdvanced
+    public class ShureDspDevice : DspBase, IDspPresets, ICommunicationMonitor, IDeviceInfoProvider, IOnline, IHasFeedback, IBridgeAdvanced
     {
         private readonly ShureDspProps _props;
         private readonly IBasicCommunication _comms;
@@ -75,19 +75,12 @@ namespace PDT.Plugins.Shure.DSP
                 {ShureP300ChannelEnum.AecReference, new ShureDspFader(this, ShureP300ChannelEnum.AecReference)},
             };
 
-            Presets = new List<IDspPreset>
+            Presets = new Dictionary<string, IKeyName>(StringComparer.OrdinalIgnoreCase);
+            for (var i = 1; i <= 10; i++)
             {
-                new ShureDspPreset {Name = "PRESET 01"},
-                new ShureDspPreset {Name = "PRESET 02"},
-                new ShureDspPreset {Name = "PRESET 03"},
-                new ShureDspPreset {Name = "PRESET 04"},
-                new ShureDspPreset {Name = "PRESET 05"},
-                new ShureDspPreset {Name = "PRESET 06"},
-                new ShureDspPreset {Name = "PRESET 07"},
-                new ShureDspPreset {Name = "PRESET 08"},
-                new ShureDspPreset {Name = "PRESET 09"},
-                new ShureDspPreset {Name = "PRESET 10"},
-            };
+                var presetName = string.Format("PRESET {0:D2}", i);
+                Presets.Add(presetName, new ShureDspPreset { Key = presetName, Name = presetName });
+            }
 
             _poll = new CTimer(_ =>
             {
@@ -112,7 +105,7 @@ namespace PDT.Plugins.Shure.DSP
                 }
             };
 
-            IpChangeFeedback = new BoolFeedback(() => _ipChanged);
+            IpChangeFeedback = new BoolFeedback(Key + "-IpChange", () => _ipChanged);
 
             Feedbacks = new FeedbackCollection<PepperDash.Essentials.Core.Feedback>
             {
@@ -435,23 +428,38 @@ namespace PDT.Plugins.Shure.DSP
             _comms.SendText(textToSend);
         }
 
-        public void RecallPreset(IDspPreset preset)
+        /// <summary>
+        /// Recalls a preset by key or name (case-insensitive), e.g. "PRESET 01"
+        /// </summary>
+        /// <param name="key">Preset key or name</param>
+        public void RecallPreset(string key)
         {
-            // < SET PRESET nn >
-            const string commandTempate = "< SET {0} >";
-            var command = string.Format(commandTempate, preset.Name);
-            SendText(command);
-        }
-
-        public void RecallPreset(string presetName)
-        {
-            var preset = Presets.FirstOrDefault(p => p.Name.Equals(presetName, StringComparison.OrdinalIgnoreCase));
-            if (preset == null)
+            if (string.IsNullOrEmpty(key))
             {
-                Debug.Console(0, this, "Couldn't find preset name:{0}", presetName);
+                Debug.Console(0, this, "Couldn't find preset name:{0}", key);
+                return;
             }
 
-            RecallPreset(preset);
+            var presetKey = key.Trim();
+
+            IKeyName preset;
+            if (!Presets.TryGetValue(presetKey, out preset))
+            {
+                preset = Presets.Values.FirstOrDefault(p =>
+                    presetKey.Equals(p.Key, StringComparison.OrdinalIgnoreCase) ||
+                    presetKey.Equals(p.Name, StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (preset == null)
+            {
+                Debug.Console(0, this, "Couldn't find preset name:{0}", key);
+                return;
+            }
+
+            // < SET PRESET nn >
+            const string commandTempate = "< SET {0} >";
+            var command = string.Format(commandTempate, preset.Key);
+            SendText(command);
         }
 
         public void TestVolume(string volume)
@@ -468,7 +476,7 @@ namespace PDT.Plugins.Shure.DSP
             }
         }
 
-        public List<IDspPreset> Presets { get; private set; }
+        public Dictionary<string, IKeyName> Presets { get; private set; }
         public StatusMonitorBase CommunicationMonitor { get; private set; }
 
         public BoolFeedback IsOnline

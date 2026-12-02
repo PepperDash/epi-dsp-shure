@@ -1,9 +1,10 @@
-using PepperDash.Essentials.Core;
+using PepperDash.Core;
 
 namespace PDT.Plugins.Shure.DSP
 {
-    public class ShureDspPreset : IDspPreset
+    public class ShureDspPreset : IKeyName
     {
+        public string Key { get; set; }
         public string Name { get; set; }
     }
 }
