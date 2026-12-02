@@ -15,7 +15,7 @@ namespace PDT.Plugins.Shure.DSP
 {
     public class ShureDspDevice : DspBase, IDspPresets, ICommunicationMonitor, IDeviceInfoProvider, IOnline, IHasFeedback, IBridgeAdvanced
     {
-        private readonly ShureDspProps _props;
+        private readonly ShureDspPropertiesConfig _props;
         private readonly IBasicCommunication _comms;
         private readonly CTimer _poll;
         private readonly IDictionary<ShureP300ChannelEnum, ShureDspFader> _controlPoints;
@@ -46,7 +46,7 @@ namespace PDT.Plugins.Shure.DSP
             return mappedValue;
         }
 
-        public ShureDspDevice(string key, string name, ShureDspProps props, IBasicCommunication comms, DeviceConfig dc) : base(key, name)
+        public ShureDspDevice(string key, string name, ShureDspPropertiesConfig props, IBasicCommunication comms, DeviceConfig dc) : base(key, name)
         {
             _props = props;
             _comms = comms;

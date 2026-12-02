@@ -11,10 +11,7 @@ namespace PDT.Plugins.Shure.DSP
         public ShureDspDeviceFactory ()
         {
             MinimumEssentialsFrameworkVersion = "2.42.4";
-            TypeNames = new List<string>
-            {
-                "shurep300"
-            };
+            TypeNames = new List<string>() { "shurep300" };
         }
 
         public override EssentialsDevice BuildDevice(DeviceConfig dc)
@@ -22,7 +19,7 @@ namespace PDT.Plugins.Shure.DSP
             try
             {
                 var comms = CommFactory.CreateCommForDevice(dc);
-                var props = dc.Properties.ToObject<ShureDspProps>();
+                var props = dc.Properties.ToObject<ShureDspPropertiesConfig>();
                 return new ShureDspDevice(dc.Key, dc.Name, props, comms, dc);
             }
             catch (Exception ex)
