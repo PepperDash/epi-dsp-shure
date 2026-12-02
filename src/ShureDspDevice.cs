@@ -4,6 +4,7 @@ using System.Linq;
 using Crestron.SimplSharp;
 using Crestron.SimplSharpPro.DeviceSupport;
 using PepperDash.Core;
+using PepperDash.Core.Logging;
 using PepperDash.Essentials.Core;
 using PepperDash.Essentials.Core.Bridges;
 using PepperDash.Essentials.Core.Config;
@@ -121,10 +122,10 @@ namespace PDT.Plugins.Shure.DSP
                 var fader = shureDspFader;
 
                 fader.VolumeLevelFeedback.OutputChange += (sender, args) =>
-                    Debug.Console(1, this, "Volume update:{0}|{1}", fader.Key, args.IntValue);
+                    this.LogDebug("Volume update:{0}|{1}", fader.Key, args.IntValue);
 
                 fader.MuteFeedback.OutputChange += (sender, args) =>
-                    Debug.Console(1, this, "Mute update:{0}|{1}", fader.Key, args.BoolValue);
+                    this.LogDebug("Mute update:{0}|{1}", fader.Key, args.BoolValue);
             }
 
             CrestronConsole.AddNewConsoleCommand(RecallPreset, Key + "PRESET", "Recalls a preset by string", ConsoleAccessLevelEnum.AccessAdministrator);
@@ -168,8 +169,8 @@ namespace PDT.Plugins.Shure.DSP
                 joinMap.SetCustomJoinData(customJoins);
             }
 
-            Debug.Console(1, this, "Linking to Trilist '{0}'", trilist.ID.ToString("X"));
-            Debug.Console(1, this, "Linking to Bridge Type {0}", GetType().Name);
+            this.LogDebug("Linking to Trilist '{0}'", trilist.ID.ToString("X"));
+            this.LogDebug("Linking to Bridge Type {0}", GetType().Name);
 
             // links to bridge
             trilist.SetString(joinMap.DeviceName.JoinNumber, Name);
@@ -186,7 +187,7 @@ namespace PDT.Plugins.Shure.DSP
             if (joinMap.Joins.TryGetValue("SetIpAddress", out setIpJoinData))
             {
                 trilist.SetStringSigAction(setIpJoinData.JoinNumber, SetIpAddress);
-                Debug.Console(1, this, "Registered SetIpAddress to join {0}", setIpJoinData.JoinNumber);
+                this.LogDebug("Registered SetIpAddress to join {0}", setIpJoinData.JoinNumber);
 
             }
 
@@ -208,7 +209,7 @@ namespace PDT.Plugins.Shure.DSP
         {
             ConfigWriter.UpdateDeviceConfig(_dc);
 
-            Debug.Console(0, this, "IP address changed to {0}. Restart Essentials to take effect.", _dc.Properties["control"]["tcpSshProperties"]["address"].ToString());
+            this.LogInformation("IP address changed to {0}. Restart Essentials to take effect.", _dc.Properties["control"]["tcpSshProperties"]["address"].ToString());
 
             _ipChanged = true;
             IpChangeFeedback.FireUpdate();
@@ -218,35 +219,35 @@ namespace PDT.Plugins.Shure.DSP
         {
             try
             {
-                Debug.Console(0, this, "SetIpAddress called with hostname: '{0}'", hostname);
+                this.LogInformation("SetIpAddress called with hostname: '{0}'", hostname);
 
                 var currentHostname = _dc.Properties["control"]["tcpSshProperties"]["address"].ToString();
 
-                Debug.Console(0, this, "Current hostname is: '{0}'", currentHostname);
+                this.LogInformation("Current hostname is: '{0}'", currentHostname);
 
                 if (hostname.Length <= 2)
                 {
-                    Debug.Console(0, this, "Hostname is too short; ignoring.");
+                    this.LogWarning("Hostname is too short; ignoring.");
 
                     return;
                 }
                 if (currentHostname == hostname)
                 {
-                    Debug.Console(0, this, "Hostname is the same as current; no change needed.");
+                    this.LogInformation("Hostname is the same as current; no change needed.");
 
                     return;
                 }
                 //UpdateHostname(hostname);
 
                 _dc.Properties["control"]["tcpSshProperties"]["address"] = hostname;
-                Debug.Console(0, this, "New hostname set to: '{0}'", hostname);
+                this.LogInformation("New hostname set to: '{0}'", hostname);
 
                 CustomSetConfig(_dc);
             }
             catch (Exception e)
             {
 
-                Debug.Console(2, this, "Error SetIpAddress: '{0}'", e);
+                this.LogError(e, "Error SetIpAddress");
             }
         }
 
@@ -299,7 +300,7 @@ namespace PDT.Plugins.Shure.DSP
             }
             catch (Exception ex)
             {
-                Debug.Console(0, this, "Caught an exception parsing:{0}{1}", response, ex);
+                this.LogError(ex, "Caught an exception parsing: {0}", response);
             }
         }
 
@@ -314,11 +315,11 @@ namespace PDT.Plugins.Shure.DSP
             if (_controlPoints.TryGetValue(channelEnum, out fader))
             {
                 fader.VolumeIsMuted = response.Contains("ON");
-                Debug.Console(2, this, "Parse mute response channel enum:{0} value:{1}", channelEnum, fader.VolumeIsMuted);
+                this.LogVerbose("Parse mute response channel enum:{0} value:{1}", channelEnum, fader.VolumeIsMuted);
             }
             else
             {
-                Debug.Console(2, this, "Could not find fader with enum:{0}", channelEnum);
+                this.LogDebug("Could not find fader with enum:{0}", channelEnum);
             }
         }
 
@@ -333,14 +334,14 @@ namespace PDT.Plugins.Shure.DSP
             if (_controlPoints.TryGetValue(channelEnum, out fader))
             {
                 var volume = Convert.ToInt16(parts[4]);
-                Debug.Console(2, this, "Parse level response channel:{0} volume:{1}", channelId, volume);
+                this.LogVerbose("Parse level response channel:{0} volume:{1}", channelId, volume);
                 var scaledVolume = MapVolume(volume);
-                Debug.Console(2, this, "Parse level response channel:{0} scaled volume:{1}", channelId, scaledVolume);
+                this.LogVerbose("Parse level response channel:{0} scaled volume:{1}", channelId, scaledVolume);
                 fader.CurrentLevel = scaledVolume;
             }
             else
             {
-                Debug.Console(2, this, "Could not find fader with enum:{0}", channelEnum);
+                this.LogDebug("Could not find fader with enum:{0}", channelEnum);
             }
         }
 
@@ -360,7 +361,7 @@ namespace PDT.Plugins.Shure.DSP
             }
             catch (Exception ex)
             {
-                Debug.Console(0, this, "Caught an exception parsing FW {0}", ex);
+                this.LogError(ex, "Caught an exception parsing FW");
             }
 
             if (!shouldUpdate)
@@ -385,7 +386,7 @@ namespace PDT.Plugins.Shure.DSP
             }
             catch (Exception ex)
             {
-                Debug.Console(0, this, "Caught an exception parsing SN {0}", ex);
+                this.LogError(ex, "Caught an exception parsing SN");
             }
 
             if (!shouldUpdate)
@@ -410,7 +411,7 @@ namespace PDT.Plugins.Shure.DSP
             }
             catch (Exception ex)
             {
-                Debug.Console(0, this, "Caught an exception parsing IP {0}", ex);
+                this.LogError(ex, "Caught an exception parsing IP");
             }
 
             if (!shouldUpdate)
@@ -436,7 +437,7 @@ namespace PDT.Plugins.Shure.DSP
         {
             if (string.IsNullOrEmpty(key))
             {
-                Debug.Console(0, this, "Couldn't find preset name:{0}", key);
+                this.LogWarning("Couldn't find preset name:{0}", key);
                 return;
             }
 
@@ -452,7 +453,7 @@ namespace PDT.Plugins.Shure.DSP
 
             if (preset == null)
             {
-                Debug.Console(0, this, "Couldn't find preset name:{0}", key);
+                this.LogWarning("Couldn't find preset name:{0}", key);
                 return;
             }
 
@@ -472,7 +473,7 @@ namespace PDT.Plugins.Shure.DSP
             }
             catch (Exception ex)
             {
-                Debug.Console(0, this, "Caught an exception testing volume:{0}", ex);
+                this.LogError(ex, "Caught an exception testing volume");
             }
         }
 

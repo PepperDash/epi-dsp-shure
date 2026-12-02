@@ -27,7 +27,7 @@ namespace PDT.Plugins.Shure.DSP
             }
             catch (Exception ex)
             {
-                Debug.Console(0, "Error building device:{0} {1}", dc.Key, ex);
+                Debug.LogError(ex, "Error building device:{0}", dc.Key);
                 throw;
             }
         }
