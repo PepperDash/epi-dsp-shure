@@ -1,10 +1,28 @@
 ![PepperDash Essentials Pluign Logo](/images/essentials-plugin-blue.png)
 
-# Essentials Plugin Template (c) 2023
+![PepperDash Essentials](https://img.shields.io/badge/PepperDash%20Essentials-≥%20v2.42.4-blue)
+![.NET](https://img.shields.io/badge/.NET%20Framework-4.7.2-512BD4)
+![Crestron](https://img.shields.io/badge/Crestron-4--Series-lightgrey)
+![License](https://img.shields.io/badge/license-MIT-green)
+
+# Shure P300 DSP Essentials Plugin
 
 ## License
 
 Provided under MIT license
+
+## Overview
+
+Essentials plugin for the Shure P300 audio conferencing processor, controlled over TCP (port 2202). It provides a level/mute fader for each P300 channel, preset recall, communication monitoring and device info (firmware, serial number, IP address).
+
+## Requirements
+
+- PepperDash Essentials v2 (2.42.4 or later), running on a Crestron 4-Series processor
+- The plugin targets .NET Framework 4.7.2. 3-Series processors and Essentials v1 are no longer supported; use the v1.x release for those.
+
+## Installation
+
+Load the `.cplz` from the release assets into the program's plugins folder (`/user/program1/plugins` on a processor) and restart the program.
 
 ## Device Configuration
 
@@ -41,6 +59,8 @@ The following fader keys are automatically built for the fixed architecture DSP.
 
 ```c#
 dsp-1-AecReference
+dsp-1-AnalogInput11
+dsp-1-AnalogInput12
 dsp-1-AnalogOutput1
 dsp-1-AnalogOutput2
 dsp-1-AutomixerOutput
@@ -62,6 +82,17 @@ dsp-1-UsbInput
 dsp-1-UsbOutput
 
 ```
+
+## Presets
+
+The plugin exposes the ten P300 presets as `PRESET 01` through `PRESET 10` (`IDspPresets`). Recall a preset by key or name, case-insensitive. Recalling `PRESET 01` sends `< SET PRESET 01 >`.
+
+## Console Commands
+
+| Command | Description |
+| ------- | ----------- |
+| `{key}PRESET <preset>` | Recalls a preset, e.g. `dsp-1PRESET PRESET 01` |
+| `{key}VOLUME <0-65535>` | Sets the level of `AnalogOutput1` (test command) |
 
 ## Join Map
 
