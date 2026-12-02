@@ -5,7 +5,10 @@
       "label": "Restore dotnet tools",
       "type": "process",
       "command": "dotnet",
-      "args": ["tool", "restore"],
+      "args": [
+        "tool",
+        "restore"
+      ],
       "presentation": {
         "reveal": "silent",
         "close": true
@@ -16,7 +19,10 @@
       "label": "Install git hooks",
       "type": "process",
       "command": "dotnet",
-      "args": ["husky", "install"],
+      "args": [
+        "husky",
+        "install"
+      ],
       "dependsOn": "Restore dotnet tools",
       "presentation": {
         "reveal": "silent",
@@ -25,6 +31,76 @@
       "runOptions": {
         "runOn": "folderOpen"
       },
+      "problemMatcher": []
+    },
+    {
+      "label": "Update README docs",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "msbuild",
+        "-nologo",
+        "-t:UpdateReadmeDocs"
+      ],
+      "problemMatcher": "$msCompile",
+      "dependsOn": "Restore dotnet tools"
+    },
+    {
+      "label": "Update README badges",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "pd-readme",
+        "badges",
+        "--project",
+        "src/epi-dsp-shure.4Series.csproj",
+        "--readme",
+        "README.md"
+      ],
+      "dependsOn": "Restore dotnet tools",
+      "problemMatcher": []
+    },
+    {
+      "label": "Check README",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "build",
+        "src/epi-dsp-shure.4Series.csproj",
+        "-nologo",
+        "-p:ReadmeMode=Check"
+      ],
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Build plugin",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "build",
+        "src/epi-dsp-shure.4Series.csproj",
+        "-nologo"
+      ],
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Generate schema",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "pd-schemagen",
+        "--source",
+        ".",
+        "--assembly",
+        "src/bin/Debug/net472/PepperDash.Essentials.Plugins.Dsp.Shure.dll",
+        "--out",
+        "output/schema.json"
+      ],
+      "dependsOn": [
+        "Restore dotnet tools",
+        "Build plugin"
+      ],
+      "dependsOrder": "sequence",
       "problemMatcher": []
     }
   ]

@@ -24,179 +24,57 @@
   </Target>
 
   <!--
-    README badges: .NET from $(TargetFramework), PepperDash Essentials from the highest
-    MinimumEssentialsFrameworkVersion in the *Factory.cs files. Rewritten before build locally;
+    README sync, by pd-readme (PepperDash.Essentials.BuildTools.Readme, pinned in .config/dotnet-tools.json).
+    Badges: .NET from $(TargetFramework), PepperDash Essentials from the highest MinimumEssentialsFrameworkVersion
+    assignment in the project's C# files (factories can have any name). Rewritten before build locally;
     checked (build error on drift) when CI=true or -p:ReadmeMode=Check. Opt out: -p:SkipReadmeBadges=true
+    Docs: the START/END marker sections under "Plugin Documentation" (config example, supported types, join maps,
+    feedbacks, public methods). Not part of the normal build: run `dotnet msbuild -t:UpdateReadmeDocs` (or
+    `dotnet pd-readme docs`), review the diff, commit it. Checked like the badges. Opt out: -p:SkipReadmeDocsCheck=true
+    The tool needs the .NET 8 runtime (it does not roll forward to 9 or later); it is restored here because InstallGitHooks does not run in CI.
   -->
   <PropertyGroup>
     <ReadmePath Condition="'$(ReadmePath)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../README.md'))</ReadmePath>
     <ReadmeMode Condition="'$(ReadmeMode)' == '' And '$(CI)' == 'true'">Check</ReadmeMode>
     <ReadmeMode Condition="'$(ReadmeMode)' == ''">Update</ReadmeMode>
     <_ReadmeBadgesEnabled Condition="'$(ProjectType)' == 'ProgramLibrary' And '$(DesignTimeBuild)' != 'true' And '$(TargetFramework)' != '' And '$(SkipReadmeBadges)' != 'true' And Exists('$(ReadmePath)')">true</_ReadmeBadgesEnabled>
-    <_ReadmeBadgesStamp>$(IntermediateOutputPath)readme-badges.stamp</_ReadmeBadgesStamp>
+    <_ReadmeDocsEnabled Condition="'$(ProjectType)' == 'ProgramLibrary' And '$(DesignTimeBuild)' != 'true' And '$(TargetFramework)' != '' And Exists('$(ReadmePath)')">true</_ReadmeDocsEnabled>
+    <_ReadmeToolManifest>$(MSBuildThisFileDirectory)../.config/dotnet-tools.json</_ReadmeToolManifest>
+    <_ReadmeToolRoot>$(MSBuildThisFileDirectory)..</_ReadmeToolRoot>
+    <_ReadmeArgs>--project "$(MSBuildProjectFullPath)" --readme "$(ReadmePath)"</_ReadmeArgs>
   </PropertyGroup>
 
-  <UsingTask TaskName="SyncReadmeBadges" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
-    <Task>
-      <Code Type="Class" Language="cs"><![CDATA[
-using System;
-using System.IO;
-using System.Text;
-using System.Text.RegularExpressions;
-using Microsoft.Build.Framework;
-using Microsoft.Build.Utilities;
-
-public class SyncReadmeBadges : Task
-{
-    [Required] public string ReadmePath { get; set; }
-    [Required] public string TargetFramework { get; set; }
-    public string EssentialsPackageVersion { get; set; }
-    public ITaskItem[] FactoryFiles { get; set; }
-    public bool CheckOnly { get; set; }
-
-    private static readonly Regex MinVersionPattern =
-        new Regex(@"(?m)^\s*MinimumEssentialsFrameworkVersion\s*=\s*""(\d+(?:\.\d+)+)""\s*;");
-
-    public override bool Execute()
-    {
-        var utf8 = new UTF8Encoding(false);
-
-        Version minVersion = null;
-        string minText = null;
-        foreach (var item in FactoryFiles ?? new ITaskItem[0])
-        {
-            var code = File.ReadAllText(item.GetMetadata("FullPath"), utf8);
-            foreach (Match m in MinVersionPattern.Matches(code))
-            {
-                var v = Version.Parse(m.Groups[1].Value);
-                if (minVersion == null || v > minVersion) { minVersion = v; minText = m.Groups[1].Value; }
-            }
-        }
-        if (minVersion == null)
-        {
-            Error("PDREADME001", "MinimumEssentialsFrameworkVersion not found in any *Factory.cs file");
-            return false;
-        }
-
-        // The factory minimum drives the badge; the referenced package must meet or exceed it
-        if (!string.IsNullOrEmpty(EssentialsPackageVersion))
-        {
-            var pkg = Regex.Match(EssentialsPackageVersion.Trim(), @"^(\d+(?:\.\d+){1,3})(-[^+]+)?(\+.*)?$");
-            if (!pkg.Success)
-            {
-                Log.LogMessage(MessageImportance.Normal,
-                    "badges: PepperDashEssentials version '" + EssentialsPackageVersion + "' is not a plain version; skipping the minimum check");
-            }
-            else
-            {
-                var pkgVersion = Version.Parse(pkg.Groups[1].Value);
-                // SemVer: a prerelease (2.13.0-beta) is lower than its release (2.13.0)
-                var below = pkgVersion < minVersion || (pkgVersion == minVersion && pkg.Groups[2].Success);
-                if (below)
-                {
-                    Error("PDREADME002", "PepperDashEssentials package " + EssentialsPackageVersion
-                        + " is lower than MinimumEssentialsFrameworkVersion " + minText
-                        + "; raise the PackageReference version or lower the factory minimum");
-                    return false;
-                }
-            }
-        }
-
-        string fwLabel, fwMessage;
-        var legacy = Regex.Match(TargetFramework, @"^net(\d)(\d)(\d)?$");
-        var modern = Regex.Match(TargetFramework, @"^net(\d+\.\d+)");
-        if (legacy.Success)
-        {
-            fwLabel = ".NET Framework";
-            fwMessage = legacy.Groups[1].Value + "." + legacy.Groups[2].Value
-                + (legacy.Groups[3].Success ? "." + legacy.Groups[3].Value : "");
-        }
-        else if (modern.Success) { fwLabel = ".NET"; fwMessage = modern.Groups[1].Value; }
-        else { fwLabel = ".NET"; fwMessage = TargetFramework; }
-
-        var replacements = new[]
-        {
-            new[] { @"!\[\.NET[^\]]*\]\(https://img\.shields\.io/badge/[^)]*\)",
-                    "![.NET](" + BadgeUrl(fwLabel, fwMessage, "512BD4") + ")" },
-            new[] { @"!\[PepperDash Essentials\]\(https://img\.shields\.io/badge/[^)]*\)",
-                    "![PepperDash Essentials](" + BadgeUrl("PepperDash Essentials", "≥ v" + minText, "blue") + ")" },
-        };
-
-        var original = File.ReadAllText(ReadmePath, utf8);
-        var updated = original;
-        foreach (var r in replacements)
-        {
-            var pattern = new Regex(r[0]);
-            if (!pattern.IsMatch(updated))
-            {
-                Error("PDREADME003", "badge not found in README.md: " + r[0]);
-                return false;
-            }
-            var value = r[1];
-            updated = pattern.Replace(updated, _ => value);
-        }
-
-        if (string.Equals(updated, original, StringComparison.Ordinal))
-        {
-            Log.LogMessage(MessageImportance.Normal, "badges: README.md up to date");
-            return true;
-        }
-        if (CheckOnly)
-        {
-            Error("PDREADME004", "README.md badges are stale; run 'dotnet build' locally and commit README.md");
-            return false;
-        }
-
-        File.WriteAllText(ReadmePath, updated, utf8);
-        Log.LogMessage(MessageImportance.High,
-            "badges: README.md updated (" + fwLabel + " " + fwMessage + ", Essentials >= v" + minText + ")");
-        return true;
-    }
-
-    private void Error(string code, string message)
-    {
-        Log.LogError(null, code, null, ReadmePath, 0, 0, 0, 0, message.Replace("{", "{{").Replace("}", "}}"));
-    }
-
-    // shields.io static badge path: '-' and '_' are escaped by doubling, spaces as %20
-    private static string Segment(string s)
-    {
-        return s.Replace("-", "--").Replace("_", "__").Replace(" ", "%20");
-    }
-
-    private static string BadgeUrl(string label, string message, string color)
-    {
-        return "https://img.shields.io/badge/" + Segment(label) + "-" + Segment(message) + "-" + color;
-    }
-}
-]]></Code>
-    </Task>
-  </UsingTask>
-
-  <Target Name="_CollectReadmeBadgeInputs">
-    <ItemGroup>
-      <_ReadmeFactoryFiles Include="@(Compile)" Condition="$([System.String]::Copy('%(Filename)').EndsWith('Factory'))" />
-    </ItemGroup>
+  <Target Name="_CollectReadmeBadgeInputs" >
     <PropertyGroup>
       <_ReadmeEssentialsVersion>@(PackageReference->WithMetadataValue('Identity', 'PepperDashEssentials')->'%(Version)')</_ReadmeEssentialsVersion>
+      <!-- Resolved by MSBuild, so it is right whether TargetFramework comes from the csproj or Directory.Build.props -->
+      <_ReadmeBadgeArgs>$(_ReadmeArgs) --target-framework "$(TargetFramework)"</_ReadmeBadgeArgs>
+      <_ReadmeBadgeArgs Condition="'$(_ReadmeEssentialsVersion)' != ''">$(_ReadmeBadgeArgs) --essentials-version "$(_ReadmeEssentialsVersion)"</_ReadmeBadgeArgs>
     </PropertyGroup>
   </Target>
 
+  <!-- Not incremental: a timestamp check misses deleted factories and imported property changes (TargetFramework in Directory.Build.props). The tool is a no-op when the badges are current. -->
   <Target Name="UpdateReadmeBadges" BeforeTargets="BeforeBuild" DependsOnTargets="_CollectReadmeBadgeInputs"
-          Condition="'$(_ReadmeBadgesEnabled)' == 'true' And '$(ReadmeMode)' != 'Check'"
-          Inputs="@(_ReadmeFactoryFiles);$(MSBuildProjectFullPath);$(MSBuildThisFileFullPath);$(ReadmePath)"
-          Outputs="$(_ReadmeBadgesStamp)">
-    <SyncReadmeBadges ReadmePath="$(ReadmePath)" TargetFramework="$(TargetFramework)" EssentialsPackageVersion="$(_ReadmeEssentialsVersion)" FactoryFiles="@(_ReadmeFactoryFiles)" />
-    <!-- Touched after the README write: README is both an input and an output -->
-    <MakeDir Directories="$(IntermediateOutputPath)" />
-    <Touch Files="$(_ReadmeBadgesStamp)" AlwaysCreate="true" />
-    <ItemGroup>
-      <FileWrites Include="$(_ReadmeBadgesStamp)" />
-    </ItemGroup>
+          Condition="'$(_ReadmeBadgesEnabled)' == 'true' And '$(ReadmeMode)' != 'Check'">
+    <Exec Command="dotnet tool restore" WorkingDirectory="$(_ReadmeToolRoot)" StandardOutputImportance="Low" StandardErrorImportance="High" />
+    <Exec Command="dotnet pd-readme badges $(_ReadmeBadgeArgs)" WorkingDirectory="$(_ReadmeToolRoot)" StandardOutputImportance="High" />
   </Target>
 
   <Target Name="CheckReadmeBadges" BeforeTargets="BeforeBuild" DependsOnTargets="_CollectReadmeBadgeInputs"
           Condition="'$(_ReadmeBadgesEnabled)' == 'true' And '$(ReadmeMode)' == 'Check'">
-    <SyncReadmeBadges ReadmePath="$(ReadmePath)" TargetFramework="$(TargetFramework)" EssentialsPackageVersion="$(_ReadmeEssentialsVersion)" FactoryFiles="@(_ReadmeFactoryFiles)" CheckOnly="true" />
+    <Exec Command="dotnet tool restore" WorkingDirectory="$(_ReadmeToolRoot)" StandardOutputImportance="Low" StandardErrorImportance="High" />
+    <Exec Command="dotnet pd-readme badges $(_ReadmeBadgeArgs) --check" WorkingDirectory="$(_ReadmeToolRoot)" StandardOutputImportance="High" />
+  </Target>
+
+  <!-- Skipped for projects that do not own the README (e.g. test projects), so it can be run against the solution -->
+  <Target Name="UpdateReadmeDocs" Condition="'$(_ReadmeDocsEnabled)' == 'true'">
+    <Exec Command="dotnet tool restore" WorkingDirectory="$(_ReadmeToolRoot)" StandardOutputImportance="Low" StandardErrorImportance="High" />
+    <Exec Command="dotnet pd-readme docs $(_ReadmeArgs)" WorkingDirectory="$(_ReadmeToolRoot)" StandardOutputImportance="High" />
+  </Target>
+
+  <Target Name="CheckReadmeDocs" AfterTargets="CheckReadmeBadges"
+          Condition="'$(_ReadmeDocsEnabled)' == 'true' And '$(ReadmeMode)' == 'Check' And '$(SkipReadmeDocsCheck)' != 'true'">
+    <Exec Command="dotnet tool restore" WorkingDirectory="$(_ReadmeToolRoot)" StandardOutputImportance="Low" StandardErrorImportance="High" />
+    <Exec Command="dotnet pd-readme docs $(_ReadmeArgs) --check" WorkingDirectory="$(_ReadmeToolRoot)" StandardOutputImportance="High" />
   </Target>
 </Project>
