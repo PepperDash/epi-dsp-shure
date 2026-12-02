@@ -69,7 +69,7 @@ namespace PDT.Plugins.Shure.DSP
             {
                 // < SET xx AUDIO_GAIN_HI_RES INC nn >
                 const string commandTempate = "< SET {0} AUDIO_GAIN_HI_RES INC 100 >";
-                var command = string.Format(commandTempate, _channel);
+                var command = string.Format(commandTempate, (int)_channel);
 
                 using (var wh = new CEvent(true, false))
                 {
@@ -104,7 +104,7 @@ namespace PDT.Plugins.Shure.DSP
             {
                 // < SET xx AUDIO_GAIN_HI_RES INC nn >
                 const string commandTempate = "< SET {0} AUDIO_GAIN_HI_RES DEC 100 >";
-                var command = string.Format(commandTempate, _channel);
+                var command = string.Format(commandTempate, (int)_channel);
 
                 using (var wh = new CEvent(true, false))
                 {
