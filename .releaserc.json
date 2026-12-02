@@ -27,9 +27,9 @@
   "branches": [
     "main",
     {
-      "name": "replace-me-feature-branch",
-      "prerelease": "replace-me-prerelease",
-      "channel": "replace-me-prerelease"
+      "name": "feat/migration-v2",
+      "prerelease": "migration-v2",
+      "channel": "migration-v2"
     }
   ]
 }
