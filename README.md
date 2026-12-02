@@ -26,29 +26,7 @@ Load the `.cplz` from the release assets into the program's plugins folder (`/us
 
 ## Device Configuration
 
-```json
-{
-    "key": "dsp-1",
-    "name": "Shure P300 DSP",
-    "type": "shurep300",
-    "group": "plugin",
-    "properties": {
-        "control": {
-            "method": "tcpIp",
-            "endOfLineString": "\n",
-            "deviceReadyResponsePattern": "",
-            "tcpSshProperties": {
-                "address": "",
-                "port": 2202,
-                "username": "",
-                "password": "",
-                "autoReconnect": true,
-                "autoReconnectIntervalMs": 5000
-            }
-        }
-    }
-}
-```
+See [Config Example](#config-example) under Plugin Documentation. Set `tcpSshProperties.address` to the P300 IP address; the P300 control port is 2202.
 
 ## Fader Keys
 
@@ -94,14 +72,123 @@ The plugin exposes the ten P300 presets as `PRESET 01` through `PRESET 10` (`IDs
 | `{key}PRESET <preset>` | Recalls a preset, e.g. `dsp-1PRESET PRESET 01` |
 | `{key}VOLUME <0-65535>` | Sets the level of `AnalogOutput1` (test command) |
 
-## Join Map
+## Plugin Documentation
 
-### Digitals
-| Join Number | Join Span | Description                   | Type    | Capabilities |
-| ----------- | --------- | ----------------------------- | ------- | ------------ |
-| 1           | 1         | Is Online                     | Digital | ToSIMPL      |
+The sections below are generated from the source code by `pd-readme`. To refresh them, run `dotnet msbuild -t:UpdateReadmeDocs` from the repo root, review the diff and commit it.
 
-### Serials
-| Join Number | Join Span | Description                   | Type   | Capabilities |
-| ----------- | --------- | ----------------------------- | ------ | ------------ |
-| 1           | 1         | Device Name                   | Serial | ToSIMPL      |
+<!-- START Minimum Essentials Framework Versions -->
+### Minimum Essentials Framework Versions
+
+- 2.42.4
+<!-- END Minimum Essentials Framework Versions -->
+
+<!-- START Config Example -->
+### Config Example
+
+```json
+{
+    "key": "device-1",
+    "name": "Example Device",
+    "type": "shurep300",
+    "group": "pluginDevices",
+    "properties": {
+        "control": {
+            "method": "tcpIp",
+            "endOfLineString": "\n",
+            "deviceReadyResponsePattern": "",
+            "tcpSshProperties": {
+                "address": "192.168.1.100",
+                "port": 2202,
+                "username": "",
+                "password": "",
+                "autoReconnect": true,
+                "autoReconnectIntervalMs": 5000
+            }
+        }
+    }
+}
+```
+<!-- END Config Example -->
+
+<!-- START Supported Types -->
+### Supported Types
+
+- shurep300
+<!-- END Supported Types -->
+
+<!-- START Join Maps -->
+<!-- SKIP -->
+### Join Maps
+
+Hand-maintained: joins 99 are added at runtime, so the generator can't see them. Join numbers are relative to the bridge join start.
+
+#### Digitals
+
+| Join | Type (RW) | Description |
+| --- | --- | --- |
+| 1 | R | Is Online |
+| 99 | R | IP Address Change Feedback (pulsed after `SetIpAddress` writes the new address to the config) |
+
+#### Serials
+
+| Join | Type (RW) | Description |
+| --- | --- | --- |
+| 1 | R | Device Name |
+| 99 | W | Set device IP Address (written to the config; restart Essentials to apply) |
+<!-- END Join Maps -->
+
+<!-- START Base Classes -->
+### Base Classes
+
+- DspBase
+- DspControlPoint
+<!-- END Base Classes -->
+
+<!-- START Interfaces Implemented -->
+### Interfaces
+
+- IDspPresets
+- ICommunicationMonitor
+- IDeviceInfoProvider
+- IOnline
+- IHasFeedback
+- IBridgeAdvanced
+- IKeyed
+- IBasicVolumeWithFeedback
+- IKeyName
+<!-- END Interfaces Implemented -->
+
+<!-- START Public Methods -->
+### Public Methods
+
+- public void LinkToApi(BasicTriList trilist, uint joinStart, string joinMapKey, EiscApiAdvanced bridge)
+- public void ParseResponse(string response)
+- public void SendText(string text)
+- public void RecallPreset(string key)
+- public void TestVolume(string volume)
+- public void UpdateDeviceInfo()
+- public void VolumeUp(bool pressRelease)
+- public void VolumeDown(bool pressRelease)
+- public void MuteToggle()
+- public void MuteOn()
+- public void MuteOff()
+- public void SetVolume(ushort level)
+<!-- END Public Methods -->
+
+<!-- START Bool Feedbacks -->
+### Bool Feedbacks
+
+- IpChangeFeedback
+- IsOnline
+- MuteFeedback
+<!-- END Bool Feedbacks -->
+
+<!-- START Int Feedbacks -->
+### Int Feedbacks
+
+- VolumeLevelFeedback
+<!-- END Int Feedbacks -->
+
+<!-- START String Feedbacks -->
+<!-- SKIP -->
+<!-- END String Feedbacks -->
