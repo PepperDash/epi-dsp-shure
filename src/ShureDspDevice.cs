@@ -4,6 +4,7 @@ using System.Linq;
 using Crestron.SimplSharp;
 using Crestron.SimplSharpPro.DeviceSupport;
 using PepperDash.Core;
+using PepperDash.Core.Logging;
 using PepperDash.Essentials.Core;
 using PepperDash.Essentials.Core.Bridges;
 using PepperDash.Essentials.Core.Config;
@@ -12,9 +13,9 @@ using PepperDash.Essentials.Devices.Common.DSP;
 
 namespace PDT.Plugins.Shure.DSP
 {
-    public class ShureDspDevice : DspBase, IHasDspPresets, ICommunicationMonitor, IDeviceInfoProvider, IOnline, IHasFeedback, IBridgeAdvanced
+    public class ShureDspDevice : DspBase, IDspPresets, ICommunicationMonitor, IDeviceInfoProvider, IOnline, IHasFeedback, IBridgeAdvanced
     {
-        private readonly ShureDspProps _props;
+        private readonly ShureDspPropertiesConfig _props;
         private readonly IBasicCommunication _comms;
         private readonly CTimer _poll;
         private readonly IDictionary<ShureP300ChannelEnum, ShureDspFader> _controlPoints;
@@ -45,7 +46,7 @@ namespace PDT.Plugins.Shure.DSP
             return mappedValue;
         }
 
-        public ShureDspDevice(string key, string name, ShureDspProps props, IBasicCommunication comms, DeviceConfig dc) : base(key, name)
+        public ShureDspDevice(string key, string name, ShureDspPropertiesConfig props, IBasicCommunication comms, DeviceConfig dc) : base(key, name)
         {
             _props = props;
             _comms = comms;
@@ -63,6 +64,8 @@ namespace PDT.Plugins.Shure.DSP
                 {ShureP300ChannelEnum.DanteMicInput08, new ShureDspFader(this, ShureP300ChannelEnum.DanteMicInput08)},
                 {ShureP300ChannelEnum.DanteInput09, new ShureDspFader(this, ShureP300ChannelEnum.DanteInput09)},
                 {ShureP300ChannelEnum.DanteInput10, new ShureDspFader(this, ShureP300ChannelEnum.DanteInput10)},
+                {ShureP300ChannelEnum.AnalogInput11, new ShureDspFader(this, ShureP300ChannelEnum.AnalogInput11)},
+                {ShureP300ChannelEnum.AnalogInput12, new ShureDspFader(this, ShureP300ChannelEnum.AnalogInput12)},
                 {ShureP300ChannelEnum.UsbInput, new ShureDspFader(this, ShureP300ChannelEnum.UsbInput)},
                 {ShureP300ChannelEnum.MobileInput, new ShureDspFader(this, ShureP300ChannelEnum.MobileInput)},
                 {ShureP300ChannelEnum.DanteOutput1, new ShureDspFader(this, ShureP300ChannelEnum.DanteOutput1)},
@@ -75,19 +78,12 @@ namespace PDT.Plugins.Shure.DSP
                 {ShureP300ChannelEnum.AecReference, new ShureDspFader(this, ShureP300ChannelEnum.AecReference)},
             };
 
-            Presets = new List<IDspPreset>
+            Presets = new Dictionary<string, IKeyName>(StringComparer.OrdinalIgnoreCase);
+            for (var i = 1; i <= 10; i++)
             {
-                new ShureDspPreset {Name = "PRESET 01"},
-                new ShureDspPreset {Name = "PRESET 02"},
-                new ShureDspPreset {Name = "PRESET 03"},
-                new ShureDspPreset {Name = "PRESET 04"},
-                new ShureDspPreset {Name = "PRESET 05"},
-                new ShureDspPreset {Name = "PRESET 06"},
-                new ShureDspPreset {Name = "PRESET 07"},
-                new ShureDspPreset {Name = "PRESET 08"},
-                new ShureDspPreset {Name = "PRESET 09"},
-                new ShureDspPreset {Name = "PRESET 10"},
-            };
+                var presetName = string.Format("PRESET {0:D2}", i);
+                Presets.Add(presetName, new ShureDspPreset { Key = presetName, Name = presetName });
+            }
 
             _poll = new CTimer(_ =>
             {
@@ -112,7 +108,7 @@ namespace PDT.Plugins.Shure.DSP
                 }
             };
 
-            IpChangeFeedback = new BoolFeedback(() => _ipChanged);
+            IpChangeFeedback = new BoolFeedback(Key + "-IpChange", () => _ipChanged);
 
             Feedbacks = new FeedbackCollection<PepperDash.Essentials.Core.Feedback>
             {
@@ -128,10 +124,10 @@ namespace PDT.Plugins.Shure.DSP
                 var fader = shureDspFader;
 
                 fader.VolumeLevelFeedback.OutputChange += (sender, args) =>
-                    Debug.Console(1, this, "Volume update:{0}|{1}", fader.Key, args.IntValue);
+                    this.LogDebug("Volume update:{0}|{1}", fader.Key, args.IntValue);
 
                 fader.MuteFeedback.OutputChange += (sender, args) =>
-                    Debug.Console(1, this, "Mute update:{0}|{1}", fader.Key, args.BoolValue);
+                    this.LogDebug("Mute update:{0}|{1}", fader.Key, args.BoolValue);
             }
 
             CrestronConsole.AddNewConsoleCommand(RecallPreset, Key + "PRESET", "Recalls a preset by string", ConsoleAccessLevelEnum.AccessAdministrator);
@@ -175,8 +171,8 @@ namespace PDT.Plugins.Shure.DSP
                 joinMap.SetCustomJoinData(customJoins);
             }
 
-            Debug.Console(1, this, "Linking to Trilist '{0}'", trilist.ID.ToString("X"));
-            Debug.Console(1, this, "Linking to Bridge Type {0}", GetType().Name);
+            this.LogDebug("Linking to Trilist '{0}'", trilist.ID.ToString("X"));
+            this.LogDebug("Linking to Bridge Type {0}", GetType().Name);
 
             // links to bridge
             trilist.SetString(joinMap.DeviceName.JoinNumber, Name);
@@ -193,7 +189,7 @@ namespace PDT.Plugins.Shure.DSP
             if (joinMap.Joins.TryGetValue("SetIpAddress", out setIpJoinData))
             {
                 trilist.SetStringSigAction(setIpJoinData.JoinNumber, SetIpAddress);
-                Debug.Console(1, this, "Registered SetIpAddress to join {0}", setIpJoinData.JoinNumber);
+                this.LogDebug("Registered SetIpAddress to join {0}", setIpJoinData.JoinNumber);
 
             }
 
@@ -215,7 +211,7 @@ namespace PDT.Plugins.Shure.DSP
         {
             ConfigWriter.UpdateDeviceConfig(_dc);
 
-            Debug.Console(0, this, "IP address changed to {0}. Restart Essentials to take effect.", _dc.Properties["control"]["tcpSshProperties"]["address"].ToString());
+            this.LogInformation("IP address changed to {0}. Restart Essentials to take effect.", _dc.Properties["control"]["tcpSshProperties"]["address"].ToString());
 
             _ipChanged = true;
             IpChangeFeedback.FireUpdate();
@@ -225,35 +221,35 @@ namespace PDT.Plugins.Shure.DSP
         {
             try
             {
-                Debug.Console(0, this, "SetIpAddress called with hostname: '{0}'", hostname);
+                this.LogInformation("SetIpAddress called with hostname: '{0}'", hostname);
 
                 var currentHostname = _dc.Properties["control"]["tcpSshProperties"]["address"].ToString();
 
-                Debug.Console(0, this, "Current hostname is: '{0}'", currentHostname);
+                this.LogInformation("Current hostname is: '{0}'", currentHostname);
 
                 if (hostname.Length <= 2)
                 {
-                    Debug.Console(0, this, "Hostname is too short; ignoring.");
+                    this.LogWarning("Hostname is too short; ignoring.");
 
                     return;
                 }
                 if (currentHostname == hostname)
                 {
-                    Debug.Console(0, this, "Hostname is the same as current; no change needed.");
+                    this.LogInformation("Hostname is the same as current; no change needed.");
 
                     return;
                 }
                 //UpdateHostname(hostname);
 
                 _dc.Properties["control"]["tcpSshProperties"]["address"] = hostname;
-                Debug.Console(0, this, "New hostname set to: '{0}'", hostname);
+                this.LogInformation("New hostname set to: '{0}'", hostname);
 
                 CustomSetConfig(_dc);
             }
             catch (Exception e)
             {
 
-                Debug.Console(2, this, "Error SetIpAddress: '{0}'", e);
+                this.LogError(e, "Error SetIpAddress");
             }
         }
 
@@ -306,7 +302,7 @@ namespace PDT.Plugins.Shure.DSP
             }
             catch (Exception ex)
             {
-                Debug.Console(0, this, "Caught an exception parsing:{0}{1}", response, ex);
+                this.LogError(ex, "Caught an exception parsing: {0}", response);
             }
         }
 
@@ -321,11 +317,11 @@ namespace PDT.Plugins.Shure.DSP
             if (_controlPoints.TryGetValue(channelEnum, out fader))
             {
                 fader.VolumeIsMuted = response.Contains("ON");
-                Debug.Console(2, this, "Parse mute response channel enum:{0} value:{1}", channelEnum, fader.VolumeIsMuted);
+                this.LogVerbose("Parse mute response channel enum:{0} value:{1}", channelEnum, fader.VolumeIsMuted);
             }
             else
             {
-                Debug.Console(2, this, "Could not find fader with enum:{0}", channelEnum);
+                this.LogDebug("Could not find fader with enum:{0}", channelEnum);
             }
         }
 
@@ -340,14 +336,14 @@ namespace PDT.Plugins.Shure.DSP
             if (_controlPoints.TryGetValue(channelEnum, out fader))
             {
                 var volume = Convert.ToInt16(parts[4]);
-                Debug.Console(2, this, "Parse level response channel:{0} volume:{1}", channelId, volume);
+                this.LogVerbose("Parse level response channel:{0} volume:{1}", channelId, volume);
                 var scaledVolume = MapVolume(volume);
-                Debug.Console(2, this, "Parse level response channel:{0} scaled volume:{1}", channelId, scaledVolume);
+                this.LogVerbose("Parse level response channel:{0} scaled volume:{1}", channelId, scaledVolume);
                 fader.CurrentLevel = scaledVolume;
             }
             else
             {
-                Debug.Console(2, this, "Could not find fader with enum:{0}", channelEnum);
+                this.LogDebug("Could not find fader with enum:{0}", channelEnum);
             }
         }
 
@@ -367,7 +363,7 @@ namespace PDT.Plugins.Shure.DSP
             }
             catch (Exception ex)
             {
-                Debug.Console(0, this, "Caught an exception parsing FW {0}", ex);
+                this.LogError(ex, "Caught an exception parsing FW");
             }
 
             if (!shouldUpdate)
@@ -392,7 +388,7 @@ namespace PDT.Plugins.Shure.DSP
             }
             catch (Exception ex)
             {
-                Debug.Console(0, this, "Caught an exception parsing SN {0}", ex);
+                this.LogError(ex, "Caught an exception parsing SN");
             }
 
             if (!shouldUpdate)
@@ -417,7 +413,7 @@ namespace PDT.Plugins.Shure.DSP
             }
             catch (Exception ex)
             {
-                Debug.Console(0, this, "Caught an exception parsing IP {0}", ex);
+                this.LogError(ex, "Caught an exception parsing IP");
             }
 
             if (!shouldUpdate)
@@ -435,23 +431,38 @@ namespace PDT.Plugins.Shure.DSP
             _comms.SendText(textToSend);
         }
 
-        public void RecallPreset(IDspPreset preset)
+        /// <summary>
+        /// Recalls a preset by key or name (case-insensitive), e.g. "PRESET 01"
+        /// </summary>
+        /// <param name="key">Preset key or name</param>
+        public void RecallPreset(string key)
         {
-            // < SET PRESET nn >
-            const string commandTempate = "< SET {0} >";
-            var command = string.Format(commandTempate, preset.Name);
-            SendText(command);
-        }
-
-        public void RecallPreset(string presetName)
-        {
-            var preset = Presets.FirstOrDefault(p => p.Name.Equals(presetName, StringComparison.OrdinalIgnoreCase));
-            if (preset == null)
+            if (string.IsNullOrEmpty(key))
             {
-                Debug.Console(0, this, "Couldn't find preset name:{0}", presetName);
+                this.LogWarning("Couldn't find preset name:{0}", key);
+                return;
             }
 
-            RecallPreset(preset);
+            var presetKey = key.Trim();
+
+            IKeyName preset;
+            if (!Presets.TryGetValue(presetKey, out preset))
+            {
+                preset = Presets.Values.FirstOrDefault(p =>
+                    presetKey.Equals(p.Key, StringComparison.OrdinalIgnoreCase) ||
+                    presetKey.Equals(p.Name, StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (preset == null)
+            {
+                this.LogWarning("Couldn't find preset name:{0}", key);
+                return;
+            }
+
+            // < SET PRESET nn >
+            const string commandTempate = "< SET {0} >";
+            var command = string.Format(commandTempate, preset.Key);
+            SendText(command);
         }
 
         public void TestVolume(string volume)
@@ -464,11 +475,11 @@ namespace PDT.Plugins.Shure.DSP
             }
             catch (Exception ex)
             {
-                Debug.Console(0, this, "Caught an exception testing volume:{0}", ex);
+                this.LogError(ex, "Caught an exception testing volume");
             }
         }
 
-        public List<IDspPreset> Presets { get; private set; }
+        public Dictionary<string, IKeyName> Presets { get; private set; }
         public StatusMonitorBase CommunicationMonitor { get; private set; }
 
         public BoolFeedback IsOnline
